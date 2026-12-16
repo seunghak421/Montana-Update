@@ -1,0 +1,38 @@
+name: Montana Web
+on:
+  push:
+    branches: [main]
+    paths: ['public/**', 'firebase.json', '.github/workflows/montana-web.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: montana-hosting
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'seunghak421/Montana-Update'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check web files
+        run: |
+          test -s public/index.html
+          node -e "if(require('./firebase.json').hosting.site !== 'cafemontana') process.exit(1)"
+          test -s public/app.webmanifest
+          test -s public/icon-180.png
+          test -s public/icon-192.png
+          test -s public/icon-512.png
+          test "$(find public -type f | wc -l)" -eq 5
+          test -z "$(find public -type l)"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/906942279108/locations/global/workloadIdentityPools/montana-publish/providers/github
+          service_account: montana-web-deploy@cafemontana-836ba.iam.gserviceaccount.com
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          projectId: cafemontana-836ba
+          channelId: live
