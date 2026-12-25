@@ -5660,7 +5660,7 @@ const Ops28=(()=>{
   <div class="bar28" id=fairModes><button id=byMonth class=primary aria-pressed=true>월별 조회</button><button id=byRange aria-pressed=false>기간 지정</button></div>
   <div class=bar28 id=fairMonthly><button aria-label="이전 달" id=fairPrev>‹</button><input aria-label="조회 월" id=fairMonth type=month min=1900-01 max=2100-12 value="${end.slice(0,7)}"><button aria-label="다음 달" id=fairNext>›</button><button id=fairNow>이번 달</button></div>
   <div class=bar28 id=fairRange hidden>${field('시작일','fairStart',start,'date')}${field('종료일','fairEnd',end,'date')}<button class=primary id=runFair>조회</button></div>
-  <p class=help>관리자 작성본 기준 · 주말은 토·일 출근일입니다. 최장 연속근무는 선택 기간 안에서 계산합니다.</p><div id=fairResults></div>`)
+  <p class=help>관리자 작성본 기준 · 덕산은 오픈에 포함됩니다. 괄호는 전체 횟수 중 토·일 근무 횟수입니다. 최장 연속근무는 선택 기간 안에서 계산합니다.</p><div id=fairResults></div>`)
   const run=$('runFair'),picker=$('fairMonth')
   let monthly=true,request=0
   function mode(byMonth){
@@ -5701,7 +5701,7 @@ const Ops28=(()=>{
    $('error28').textContent=''
    output.textContent='근무표 조회 중…'
    try{
-    const counts=new Map(),missing=[],kinds=['오픈','마감','미들','덕산']
+    const counts=new Map(),missing=[],kinds=['오픈','마감','미들']
     const team=await R.read28('rosterPrivate/team')||[]
     let covered=0
     for(let date=new Date(from+'T00:00:00Z');date.toISOString().slice(0,10)<=to;date.setUTCMonth(date.getUTCMonth()+1,1)){
@@ -5717,21 +5717,25 @@ const Ops28=(()=>{
       const x=board.dates[day],stamp=Date.parse(day)/86400000
       for(const p of team){
        if(day<p.start||p.end&&day>p.end)continue
-       const job=x.jobs[p.id]
+       const job=x.jobs[p.id]==='덕산'?'오픈':x.jobs[p.id]
        if(!job&&!x.off[p.id]&&!x.rest.includes(p.id)&&!raw.config?.staff?.[p.id]?.k&&!raw.config?.staff?.[p.id]?.weekend)continue
-       if(!counts.has(p.id))counts.set(p.id,{name:p.nick,shifts:new Map(),weekends:0,run:0,longest:0})
+       if(!counts.has(p.id))counts.set(p.id,{name:p.nick,shifts:new Map(),weekends:new Map(),run:0,longest:0})
        const row=counts.get(p.id)
        if(!job)continue
        row.shifts.set(job,(row.shifts.get(job)||0)+1)
-       if([0,6].includes(new Date(day).getUTCDay()))row.weekends++
+       if([0,6].includes(new Date(day).getUTCDay()))row.weekends.set(job,(row.weekends.get(job)||0)+1)
        row.run=row.last===stamp-1?row.run+1:1
        row.last=stamp
        row.longest=Math.max(row.run,row.longest)
       }
      }
     }
+    function shiftCount(row,kind){
+     const total=row.shifts.get(kind)||0, weekend=row.weekends.get(kind)
+     return weekend?total+'(주말'+weekend+')':total
+    }
     const data=[...counts.values()]
-    output.innerHTML=`<p>${from} ~ ${to} · 근무표 ${covered}일 · 등록 직원 ${data.length}명</p>`+(missing.length?'<p class=note28>근무표 없음 · '+missing.join(', ')+'</p>':'')+(data.length?report(['직원',...kinds,'주말','최장 연속'],data.map(r=>[r.name,...kinds.map(k=>r.shifts.get(k)||0),r.weekends,r.longest])):'집계할 근무가 없습니다.')
+    output.innerHTML=`<p>${from} ~ ${to} · 근무표 ${covered}일 · 등록 직원 ${data.length}명</p>`+(missing.length?'<p class=note28>근무표 없음 · '+missing.join(', ')+'</p>':'')+(data.length?report(['직원',...kinds,'최장 연속'],data.map(r=>[r.name,...kinds.map(k=>shiftCount(r,k)),r.longest])):'집계할 근무가 없습니다.')
    }catch(e){if(dialog===d&&ticket===request){output.textContent='';error(e)}}
   }
   query()
