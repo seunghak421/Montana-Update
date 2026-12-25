@@ -545,7 +545,7 @@ button.edit314:hover,button.edit314:focus-visible{background:#094797!important;o
 #rSheet .rCell.work27{background:#dbf1e6;color:#153d32}
 #rSheet .work27 .rDate{background:#b7e1cd;color:#154839}
 #rSheet .rNow:after{border:4px solid #16805b!important}
-#rToday{cursor:auto}
+#rToday:not([role]){cursor:auto}
 #rToday .rWrap.fit27,.fit27:not(.big27),#settle .scroll.fit27:not(.big27){max-height:none!important;height:auto;overflow:hidden!important;padding:0!important;min-width:0;max-width:100%;cursor:zoom-in}
 .fit27:not(.big27)>*{pointer-events:none}
 .fit27 #rSheet{font-size:13px}
@@ -613,6 +613,10 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 #ops28 table{width:100%;min-width:0}
 #ops28 :is(td,th){padding:10px 8px;text-align:right;white-space:normal;overflow-wrap:anywhere}
 #ops28 tr>:first-child{text-align:left}
+#ops28 #fairRange[hidden],#ops28 #fairMonthly[hidden]{display:none}
+#ops28 #fairMonth{max-width:180px}
+#ops28 #fairMonthly{gap:6px}
+#ops28 #fairMonthly button{padding:8px 11px}
 #ops28 #fairResults table{min-width:510px}
 #ops28 #fairResults :is(th,td){white-space:nowrap}
 #ops28 #fairResults .big27{padding:12px!important}
@@ -848,7 +852,7 @@ if(!cloud){$('nav').innerHTML=brandMark;$('app').innerHTML='<h1>몬타나 직원
  }
 
  $('nav').innerHTML=homeLogo()+appTools()+['s','m','b','t','r','p'].map(k=>(k==='m'?'<div class=navtitle>레시피</div>':k==='r'?'<div class=navtitle>재고 단가</div>':k==='s'?'<div class=navtitle>분석</div>':'')+btn(titles[k],"go('"+k+"')",page===k?'on':'',k)).join('')+'<div class=foot>'+syncPanel()+statusPanel()+btn(cloud?'공용 연결 관리':'내 PC · 계정 관리','connectPanel()','','r')+(ownerAccount(cloud)?btn('작업 이력','openLogs()','','t')+btn('회원 관리','members()','','r'):'')+(admin()?btn('데이터 관리','manage()','','data'):'')+btn('사용 방법','help()','','help')+'</div>'
- $('nav').querySelector('.foot').insertAdjacentHTML('beforebegin',R.links()+Settlement.links()+Ops28.links())
+ $('nav').querySelector('.foot').insertAdjacentHTML('beforebegin',R.links()+Ops28.links()+Settlement.links())
  $('nav').querySelector('.foot').insertAdjacentHTML('beforebegin','<div class="navtitle boardSection">매장 소통</div>'+btn('게시판',"go('board')",page==='board'?'on':'','bell'))
  UI37.refresh();if(page==='board')return Board.show()
  if(['roster','employees','leave'].includes(page))return R.show()
@@ -3125,9 +3129,13 @@ const Layout38=(()=>{
  if(page==='m'&&$('tabs'))refresh()
  if(page==='s'){grid();if($('query'))$('query').value=q}
  R.screen38(mobile())
+ Phone27.schedule()
  }
  apply()
- return {button,toggle,mobile,auto:()=>mode==='auto'}
+ function touchTables(){
+  return mobile()&&(mode==='mobile'||navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches)
+ }
+ return {button,toggle,mobile,touchTables,auto:()=>mode==='auto'}
 })()
 
 const R=(()=>{
@@ -3307,6 +3315,7 @@ let nearby={},cleared=null
 let homeMonth='',homeRequest=0,focusPerson=null
 function home(){
  homeMonth=mon()
+ if(!Layout38.touchTables())return `<section class="panel rHome"><div class=spread><b>${+mon().slice(5)}월 근무표</b><div class=row>${links(true)}</div></div><div id=rToday role=button tabindex=0 onclick="R.openCurrent()" onkeydown="if(event.key==='Enter')this.click()">근무표 확인 중…</div></section>`
  return `<section class="panel rHome"><div id="today27"></div><div class="spread"><div class="row month27">${B('‹','homeMove(-1)')}<b id="homeTitle27">${mon()} 근무표</b>${B('›','homeMove(1)')}${B('오늘','homeMove(0)')}</div><div class=row>${links(true)}</div></div><div id=rToday>근무표 확인 중…</div></section>`
 }
 function homeMove(step){
@@ -3363,22 +3372,35 @@ async function today(){
  const el=$('rToday')
  if(!el)return
  const request=++homeRequest,mm=homeMonth||mon(),a=A()
- $('homeTitle27').textContent=mm.replace('-','년 ')+'월 근무표'
+ const desktop=el.hasAttribute('role')
+ if(!desktop)$('homeTitle27').textContent=mm.replace('-','년 ')+'월 근무표'
  el.textContent='근무표 확인 중…'
  try{
   await refreshPeriods()
   const path=a?P:U
-  const [raw,team,account,current]=await Promise.all([read(path+mm),a?read(P+'team'):[],a?null:read(S+cloud.uid),mm===mon()?null:read(path+mon())])
+  const [raw,team,account,current]=await Promise.all([read(path+mm),a?read(P+'team'):[],a||desktop?null:read(S+cloud.uid),mm===mon()?null:read(path+mon())])
   if(!el.isConnected||request!==homeRequest)return
   const t=team||[],todayRaw=mm===mon()?raw:current
-  $('today27').innerHTML=todayCard(a&&todayRaw&&!todayRaw.cleared?snapshot(todayRaw,t):todayRaw,todayRaw)
+  if(!desktop)$('today27').innerHTML=todayCard(a&&todayRaw&&!todayRaw.cleared?snapshot(todayRaw,t):todayRaw,todayRaw)
+  if(desktop&&(!raw||raw.cleared)){
+   el.textContent=a?'이번 달 근무표 만들기 →':'아직 공개된 근무표가 없습니다.'
+   return
+  }
   if(!raw||raw.cleared){el.innerHTML=a?B('이 달 근무표 만들기','openCurrent()'):'아직 공개된 근무표가 없습니다.';return}
   const near=await neighbours(mm,a)
   if(!el.isConnected||request!==homeRequest)return
   const board=a?snapshot(raw,t):raw
-  el.innerHTML=`<div class=rHomeStatus>${a?(!raw.pub?'작성 중 · 비공개':raw.dirty?'수정 중 · 작성본':'공개됨'):''}</div>`+personBar(board,mm,account?.id)+sheet(mm,raw,t,near,true,account?.id)
+  el.innerHTML=`<div class=rHomeStatus>${a?(!raw.pub?'작성 중 · 비공개':raw.dirty?'수정 중 · 작성본':'공개됨'):''}</div>`+(desktop?'':personBar(board,mm,account?.id))+sheet(mm,raw,t,near,true,account?.id)
+  if(desktop){
+   const wrap=el.querySelector('.rWrap'),cell=el.querySelector('.rNow')
+   if(cell&&wrap){
+    const r=cell.getBoundingClientRect(),w=wrap.getBoundingClientRect()
+    wrap.scrollLeft=Math.max(0,r.left-w.left+(r.width-w.width)/2)
+    wrap.scrollTop=Math.max(0,r.top-w.top+(r.height-w.height)/2)
+   }
+  }
  }catch{
-  if(el.isConnected&&request===homeRequest)el.innerHTML=B('근무표 다시 불러오기','today()')
+  if(el.isConnected&&request===homeRequest)el.innerHTML=desktop?'근무표를 불러오지 못했습니다. 눌러서 다시 확인하세요.':B('근무표 다시 불러오기','today()')
  }
 }
 function openCurrent(){m=homeMonth||mon();mode=false;mine=false;go('roster')}
@@ -3833,7 +3855,7 @@ function lines(h,d,filter){
  }).join('')
 }
 function sheet(mm,raw,t,adj,home=false,linked=mineId313()){
- let a=A(),boards={},ds=dates(mm),start=add(ds[0],-wd(ds[0])),weeks=Math.ceil((wd(ds[0])+ds.length)/7),filter=a?(focusPerson||''):(focusPerson===false?'':linked)
+ let a=A(),boards={},ds=dates(mm),start=add(ds[0],-wd(ds[0])),weeks=Math.ceil((wd(ds[0])+ds.length)/7),filter=home&&!Layout38.touchTables()?'':a?(focusPerson||''):(focusPerson===false?'':linked)
  for(let [k,b] of Object.entries({...adj,[mm]:raw}))if(b&&!b.cleared)boards[k]=a?snapshot(b,t):b
  let cells=Array.from({length:weeks*7},(_,i)=>{
  let d=add(start,i),k=d.slice(0,7),out=k!==mm,h=boards[k],x=h?.dates[d],z=(out?adj[k]:raw)?.dates[d],flag=a&&z?[(z.book?.length?'예약 '+z.book.length:''),z.memo?'● 특이사항':''].filter(Boolean).join(' · '):'',l=x?Object.entries(x.off).map(([id,v])=>`(${name313(h,id,filter)} ${E(v)})`).join(' '):''
@@ -5119,7 +5141,8 @@ const Phone27=(()=>{
  function size(host){
   const content=host.querySelector(':scope > table,:scope > #rSheet')
   if(!content||!host.clientWidth||active?.host===host)return
-  if(!mobile()&&!host.closest('#rToday')){
+  if(!Layout38.touchTables()){
+   if(!host.classList.contains('fit27'))return
    content.style.zoom=''
    content.style.width=''
    host.classList.remove('fit27')
@@ -5179,8 +5202,21 @@ const Phone27=(()=>{
  }
  function scan(){
   frame=0
-  if(active&&(!active.host.isConnected||active.host.closest('dialog:not([open])')||active.host.hidden))collapse()
-  document.querySelectorAll(selector).forEach(size)
+  const touch=Layout38.touchTables()
+  const card=document.querySelector('.rHome:has(#rToday)')
+  if(card&&!!$('today27')!==touch){
+   card.outerHTML=R.home()
+   R.today()
+  }
+  if(active&&(!touch||!active.host.isConnected||active.host.closest('dialog:not([open])')||active.host.hidden))collapse()
+  if(!touch){
+   document.querySelectorAll('.fit27').forEach(host=>{
+    host.classList.remove('fit27')
+    const content=host.querySelector(':scope > table,:scope > #rSheet')
+    if(content){content.style.zoom='';content.style.width=''}
+   })
+   document.querySelectorAll('.open27').forEach(b=>b.remove())
+  }else document.querySelectorAll(selector).forEach(size)
   document.querySelectorAll('.open27').forEach(b=>{
    if(!b.nextElementSibling?.matches(selector+',.zoomBar27'))b.remove()
   })
@@ -5202,7 +5238,7 @@ const Phone27=(()=>{
   }
  }
  function expand(host,event){
-  if(active)return
+  if(active||!Layout38.touchTables())return
   const content=host.querySelector(':scope > table,:scope > #rSheet')
   if(!content)return
   const rect=content.getBoundingClientRect()
@@ -5256,7 +5292,7 @@ const Phone27=(()=>{
  document.addEventListener('click',e=>{
   if(blockNextTap)return
   const host=e.target.closest('.fit27')
-  if(!host||active||!host.matches(selector))return
+  if(!Layout38.touchTables()||!host||active||!host.matches(selector))return
   e.stopImmediatePropagation()
   e.preventDefault()
   expand(host,e)
@@ -5309,7 +5345,7 @@ const Ops28=(()=>{
  const options=(pairs,value)=>pairs.map(([id,label])=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(label)}</option>`).join('')
  const menu=(text,action)=>btn(text,'Ops28.'+action,'mini')
  function links(){
-  return '<div class=navtitle>매장 운영</div>'+btn('베이스 제조','Ops28.mix()','','b')+btn('장비·시설 관리','Ops28.equipment()','','data')+(privateUser()?btn('근무 형평성 분석','Ops28.fair()','','people'):'')
+  return '<div class=navtitle>매장 운영</div>'+btn('장비·시설 관리','Ops28.equipment()','','data')+(privateUser()?btn('근무 형평성 분석','Ops28.fair()','','people'):'')
  }
  let dialog,pending=false,edited=false
  function close(force=false){
@@ -5620,25 +5656,59 @@ const Ops28=(()=>{
  function fair(){
   if(!privateUser())return
   const end=today(),start=end.slice(0,8)+'01'
-  const d=open('근무 형평성 분석',`<div class=bar28>${field('시작일','fairStart',start,'date')}${field('종료일','fairEnd',end,'date')}<button class=primary id=runFair>조회</button></div>
-  <p class=help>관리자 작성본 기준 · 주말과 공휴일이 겹치면 두 항목에 각각 포함됩니다. 반차 출근은 근무 1일로 집계합니다. 최장 연속근무는 선택 기간 안에서 계산합니다.</p><div id=fairResults></div>`)
-  const run=$('runFair')
-  run.onclick=async()=>{
+  const d=open('근무 형평성 분석',`
+  <div class="bar28" id=fairModes><button id=byMonth class=primary aria-pressed=true>월별 조회</button><button id=byRange aria-pressed=false>기간 지정</button></div>
+  <div class=bar28 id=fairMonthly><button aria-label="이전 달" id=fairPrev>‹</button><input aria-label="조회 월" id=fairMonth type=month min=1900-01 max=2100-12 value="${end.slice(0,7)}"><button aria-label="다음 달" id=fairNext>›</button><button id=fairNow>이번 달</button></div>
+  <div class=bar28 id=fairRange hidden>${field('시작일','fairStart',start,'date')}${field('종료일','fairEnd',end,'date')}<button class=primary id=runFair>조회</button></div>
+  <p class=help>관리자 작성본 기준 · 주말은 토·일 출근일입니다. 최장 연속근무는 선택 기간 안에서 계산합니다.</p><div id=fairResults></div>`)
+  const run=$('runFair'),picker=$('fairMonth')
+  let monthly=true,request=0
+  function mode(byMonth){
+   monthly=byMonth
+   $('fairMonthly').hidden=!monthly
+   $('fairRange').hidden=monthly
+   for(const b of [$('byMonth'),$('byRange')]){
+    const selected=(b.id==='byMonth')===monthly
+    b.classList.toggle('primary',selected)
+    b.setAttribute('aria-pressed',String(selected))
+   }
+   query()
+  }
+  function step(n){
+   const date=new Date((picker.value||end.slice(0,7))+'-01T00:00:00Z')
+   date.setUTCMonth(date.getUTCMonth()+n)
+   const mm=date.toISOString().slice(0,7)
+   if(mm<picker.min||mm>picker.max)return
+   picker.value=mm
+   query()
+  }
+  $('byMonth').onclick=()=>mode(true)
+  $('byRange').onclick=()=>mode(false)
+  $('fairPrev').onclick=()=>step(-1)
+  $('fairNext').onclick=()=>step(1)
+  $('fairNow').onclick=()=>{picker.value=end.slice(0,7);query()}
+  picker.onchange=()=>query()
+  run.onclick=()=>query()
+  async function query(){
    if(!privateUser())return
-   const from=$('fairStart').value,to=$('fairEnd').value
+   const ticket=++request
+   $('fairResults').replaceChildren()
+   if(monthly&&(!picker.value||!picker.checkValidity()))return error('조회 월을 확인하세요.')
+   const from=monthly?picker.value+'-01':$('fairStart').value
+   const to=monthly?new Date(Date.UTC(+picker.value.slice(0,4),+picker.value.slice(5),0)).toISOString().slice(0,10):$('fairEnd').value
    if(!from||!to||from>to||from<'1900-01-01'||to>'2100-12-31')return error('시작일과 종료일을 확인하세요.')
    const output=$('fairResults')
-   run.disabled=true
    $('error28').textContent=''
    output.textContent='근무표 조회 중…'
    try{
-    const counts=new Map(),missing=[],shifts=new Set(['오픈','미들','마감','덕산'])
+    const counts=new Map(),missing=[],kinds=['오픈','마감','미들','덕산']
     const team=await R.read28('rosterPrivate/team')||[]
     let covered=0
     for(let date=new Date(from+'T00:00:00Z');date.toISOString().slice(0,10)<=to;date.setUTCMonth(date.getUTCMonth()+1,1)){
-     if(dialog!==d||!privateUser())return
+     if(dialog!==d||ticket!==request||!privateUser())return
      const mm=date.toISOString().slice(0,7)
      const raw=await R.read28('rosterPrivate/'+mm)
+     if(ticket!==request||dialog!==d)return
      if(!raw||raw.cleared){missing.push(mm);continue}
      const board=R.snapshot28(raw,team)
      for(const day of Object.keys(board.dates).sort()){
@@ -5649,14 +5719,11 @@ const Ops28=(()=>{
        if(day<p.start||p.end&&day>p.end)continue
        const job=x.jobs[p.id]
        if(!job&&!x.off[p.id]&&!x.rest.includes(p.id)&&!raw.config?.staff?.[p.id]?.k&&!raw.config?.staff?.[p.id]?.weekend)continue
-       if(!counts.has(p.id))counts.set(p.id,{name:p.nick,days:0,shifts:new Map(),weekends:0,holidays:0,run:0,longest:0})
+       if(!counts.has(p.id))counts.set(p.id,{name:p.nick,shifts:new Map(),weekends:0,run:0,longest:0})
        const row=counts.get(p.id)
        if(!job)continue
-       shifts.add(job)
-       row.days++
        row.shifts.set(job,(row.shifts.get(job)||0)+1)
        if([0,6].includes(new Date(day).getUTCDay()))row.weekends++
-       if(x.holiday||R.holidaysKR[day])row.holidays++
        row.run=row.last===stamp-1?row.run+1:1
        row.last=stamp
        row.longest=Math.max(row.run,row.longest)
@@ -5664,11 +5731,10 @@ const Ops28=(()=>{
      }
     }
     const data=[...counts.values()]
-    const kinds=[...shifts].filter(k=>data.some(r=>r.shifts.has(k)))
-    output.innerHTML=`<p>${from} ~ ${to} · 근무표 ${covered}일 · 등록 직원 ${data.length}명</p>`+(missing.length?'<p class=note28>근무표 없음 · '+missing.join(', ')+'</p>':'')+(data.length?report(['직원','출근',...kinds,'주말','공휴일','최장 연속'],data.map(r=>[r.name,r.days,...kinds.map(k=>r.shifts.get(k)||0),r.weekends,r.holidays,r.longest])):'집계할 근무가 없습니다.')
-   }catch(e){if(dialog===d)error(e)}finally{run.disabled=false}
+    output.innerHTML=`<p>${from} ~ ${to} · 근무표 ${covered}일 · 등록 직원 ${data.length}명</p>`+(missing.length?'<p class=note28>근무표 없음 · '+missing.join(', ')+'</p>':'')+(data.length?report(['직원',...kinds,'주말','최장 연속'],data.map(r=>[r.name,...kinds.map(k=>r.shifts.get(k)||0),r.weekends,r.longest])):'집계할 근무가 없습니다.')
+   }catch(e){if(dialog===d&&ticket===request){output.textContent='';error(e)}}
   }
-  run.click()
+  query()
  }
  return {links,close,frozen,menus,toolbar,freeze,simulate,track,prices,mix,batches,equipment,fair}
 })()
