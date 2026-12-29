@@ -655,6 +655,19 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
  #ops28.fair31 .fairWeekend31{font-size:10px;line-height:13px}
  #ops28.fair31 #fairMonth{flex:0 1 140px}
 }
+#personal32{margin:0 auto 18px;max-width:100%;color:inherit}
+#app>#personal32{max-width:800px}
+#personal32 h2{font-size:18px;margin:0}
+#personal32 textarea{width:100%;margin:16px 0 22px;min-height:32vh;padding:16px;border:1px solid var(--l);border-radius:10px;background:transparent;color:inherit;font:inherit;line-height:1.7;resize:vertical}
+#add32,.task32,.task32 label{display:flex;align-items:center;gap:8px}
+#add32{margin:14px 0 4px}
+#add32 input,.task32 label{flex:1;min-width:0;font-size:16px}
+.task32{padding:6px 0;border-bottom:1px solid var(--l)}
+.task32 label{cursor:pointer;min-height:36px;overflow-wrap:anywhere}
+.task32 input{width:20px;height:20px;accent-color:#1d5a50;flex:none}
+.task32 input:checked+span{text-decoration:line-through;color:var(--mut)}
+#tasks32 summary{cursor:pointer;padding:12px 0;font-weight:600}
+#status32{color:var(--mut);margin-top:6px}
 </style>
 <body><script type="application/octet-stream" id="recipePack"></script><aside id=nav></aside><main id=app></main><dialog id=batch></dialog><dialog id=modal></dialog><div hidden id=toast></div><input type=file accept=".json" hidden id=file>
 <script>
@@ -879,8 +892,13 @@ if(!cloud){$('nav').innerHTML=brandMark;$('app').innerHTML='<h1>몬타나 직원
 
  $('nav').innerHTML=homeLogo()+appTools()+['s','m','b','t','r','p'].map(k=>(k==='m'?'<div class=navtitle>레시피</div>':k==='r'?'<div class=navtitle>재고 단가</div>':k==='s'?'<div class=navtitle>분석</div>':'')+btn(titles[k],"go('"+k+"')",page===k?'on':'',k)).join('')+'<div class=foot>'+syncPanel()+statusPanel()+btn(cloud?'공용 연결 관리':'내 PC · 계정 관리','connectPanel()','','r')+(ownerAccount(cloud)?btn('작업 이력','openLogs()','','t')+btn('회원 관리','members()','','r'):'')+(admin()?btn('데이터 관리','manage()','','data'):'')+btn('사용 방법','help()','','help')+'</div>'
  $('nav').querySelector('.foot').insertAdjacentHTML('beforebegin',R.links()+Ops28.links()+Settlement.links())
- $('nav').querySelector('.foot').insertAdjacentHTML('beforebegin','<div class="navtitle boardSection">매장 소통</div>'+btn('게시판',"go('board')",page==='board'?'on':'','bell'))
- UI37.refresh();if(page==='board')return Board.show()
+ if(Personal.allowed())$('nav').querySelector('.foot').insertAdjacentHTML('beforebegin',btn('개인 메모장',"go('personal')",page==='personal'?'on':'','t'))
+ UI37.refresh()
+ if(page==='personal'){
+  if(!Personal.allowed()){page='h';return homeView()}
+  $('app').innerHTML=Personal.home()
+  return Personal.load()
+ }
  if(['roster','employees','leave'].includes(page))return R.show()
  if(page==='h')return homeView()
  $('app').innerHTML=`<header><h1>${titles[page]}</h1><div class=row>${statusPanel(true)}<button id=connection class="mini" onclick="connectPanel()">${cloud?role()+' · '+esc(cloud.email):'내 PC 모드'}</button>${admin()?btn('','manage()','mob','data'):''}${page==='r'?btn('가격 변동','Ops28.prices()','mini'):page==='m'?btn('가격 시뮬레이션','Ops28.simulate()','mini'):page==='b'?btn('베이스 제조','Ops28.mix()','mini'):''}${page==='t'||!admin()?'':btn('일괄수정','openBatch()','mini')}${page==='t'?'':page==='s'?(btn('CSV 내보내기','csv()','mini')+(admin()?btn('현재 원가 엑셀','exportCosts()','primary'):'')):btn(types[page]+' 추가',page==='m'||page==='b'?'edit()':'material()','primary','plus')}</div></header>${backButton()}<div id=content></div>`
@@ -2399,7 +2417,7 @@ async function checkCloud(manual=false){
    if(!safe())return
    db=result.data;reference=copy(db);rev=result.rev;setMeter(result.size);render();notify('최신 공용 자료를 불러왔습니다.')
   }else if(manual)notify('이미 최신 상태입니다.')
-  syncOK();showState();R.reload();Board.load();if(page==='h')pendingCount(manual)
+  syncOK();showState();R.reload();Personal.load();if(page==='h')pendingCount(manual)
  }catch(e){
   if(session===cloud){
    if([401,403].includes(e.status)&&!editing()){location.reload();return}
@@ -3032,7 +3050,7 @@ function homeView(){
  $('app').innerHTML=`<div class="homePage">
  <div class="hTools"><button class="hSearch" onclick="openSearch()">${ico('search',21)}<b>통합검색</b><span>메뉴, 레시피, 원재료, 부자재 검색</span><kbd>${/Mac/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button><button id="hMode" onclick="styleMode(night()?'light':'dark')" aria-label="화면 테마 전환">${homeTheme()}</button></div>
  <section class="homeBanner"><h1>카페몬타나 통합관리</h1><span>${new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'})}</span></section>
- ${R.home()}${Board.home()}<div class="hTitle"><h2>바로가기</h2><small>＋ 버튼으로 바로 등록</small></div>
+ ${R.home()}${Personal.home()}<div class="hTitle"><h2>바로가기</h2><small>＋ 버튼으로 바로 등록</small></div>
  <div class="shortcuts">${['s','m','b','t','r','p'].map(shortcut).join('')}</div>
  <div class="hLists">
  <section><h3>${ico('clock')}최근 작업</h3><div>${homeItems('recent')}</div></section>
@@ -3041,92 +3059,103 @@ function homeView(){
  <div class="hManage">${Layout38.button()}${[...adminLinks,['help','사용 방법','help()'],['reload','공용 연결 관리','connectPanel()']].map(([i,t,fn])=>btn(t,fn,'',i)).join('')}</div>
  <div class="hFoot"><button id="connection" onclick="connectPanel()">${role()} · ${esc(cloud.email)}</button><button id="homeSync" onclick="pull(true)">${syncLabel()}</button><small>WEB 3.17</small><button onclick="logout()">로그아웃</button></div>
  </div>`
- pendingCount();R.today();Board.load()
+ pendingCount();R.today();Personal.load()
 }
 
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 
-const Board=(()=>{
-const groups=['montanaNotices','montanaPosts'],types=['특이사항','일정','공지사항']
-let selected=null,sets=[[],[]],more=[false,false],seq=0
-const E=esc,notice=g=>g===0,owner=()=>logOwner(),field=(d,k)=>d.fields[k]?.stringValue||'',val=k=>$(k).value.trim()
-function home(){
- return `<section class="panel bBox"><div class=spread><h2>게시판</h2><div class=row>${btn('글쓰기','Board.write()','mini')}${btn('전체 보기 ›',"go('board')",'mini')}</div></div><div id=bList>불러오는 중…</div></section>`
-}
-function show(){
- $('app').innerHTML=`<header><h1>게시판</h1><div class=row>${btn('새로고침','Board.load()','mini')}${btn('글쓰기','Board.write()','primary','plus')}</div></header><section class="panel bBox"><div id=bList>불러오는 중…</div></section>`
- load()
-}
-async function fetchGroup(g,start,n){
- const q={from:[{collectionId:groups[g]}],orderBy:['at','__name__'].map(fieldPath=>({field:{fieldPath},direction:'DESCENDING'})),limit:n+1}
- if(start)q.startAt={values:[start.fields.at,{referenceValue:start.name}],before:false}
- let r=await fireCall('runQuery',{structuredQuery:q})
- return r.filter(x=>x.document).map(x=>x.document)
-}
-async function load(append=-1){
- let el=$('bList');if(!el||!cloud)return
- let id=++seq,small=page==='h'
- try{
- let result=await Promise.all(groups.map((_,g)=>append<0||g===append?fetchGroup(g,append<0?null:sets[g].at(-1),small?3:15):null))
- if(!el.isConnected||id!==seq)return
- for(let [g,r] of result.entries())if(r){let n=small?3:15;more[g]=r.length>n;sets[g]=[...(append<0?[]:sets[g]),...r.slice(0,n)]}
- el.innerHTML=sets.map((arr,g)=>arr.map((d,i)=>`<button type=button class="bLine ${notice(g)?'bPin':''}" onclick="Board.open(${g},${i})"><span class="bTag ${field(d,'kind')==='일정'?'bEvent':''}">${E(field(d,'kind'))}</span><span class=bSubject>${field(d,'date')?`<small>${E(schedule(d))}</small> `:''}${E(field(d,'title'))}</span><span class=bBy>${by(d)}</span><time>${stamp(d)}</time></button>`).join('')+(more[g]?btn(notice(g)?'공지 더 보기':'글 더 보기',small?"go('board')":`Board.load(${g})`,'mini bMore'):'')).join('')||'<p class=help>아직 등록된 글이 없습니다.</p>'
- }catch(e){if(el.isConnected&&id===seq)el.innerHTML='<p class=help>게시판을 불러오지 못했습니다. 연결과 Firestore 규칙을 확인하세요.</p>'+btn('다시 시도','Board.load()','mini')}
-}
-function schedule(d){return [field(d,'date'),field(d,'time')].filter(Boolean).join(' ')}
-function stamp(d){return localTime(d.fields.at.timestampValue).slice(0,16)}
-function by(d){return E(field(d,'author'))+(owners.includes(field(d,'uid'))?' · 관리자':'')}
-function allowed(d,g){return owner()||(!notice(g)&&field(d,'uid')===cloud.uid)}
-function open(g,i){
- let d=sets[g][i];if(!d)return;selected=d
- $('modal').oninput=null
- popup(E(field(d,'kind')),`<h2 class=bText>${E(field(d,'title'))}</h2><p class=help>${by(d)}　·　${stamp(d)}</p>${schedule(d)?`<p class=bWhen>일정　${E(schedule(d))}</p>`:''}<div class=bText>${E(field(d,'body'))}</div>${allowed(d,g)?btn('삭제','Board.remove('+g+','+i+')','mini danger'):''}`)
-}
-function change(){
- $('bDateBox').hidden=val('bKind')!=='일정'
-}
-function write(){
- $('modal').oninput=null
- popup('게시글 작성',`<form class=bForm onsubmit="event.preventDefault();Board.submit()"><label>구분<select id=bKind onchange="Board.change()">${types.slice(0,owner()?3:2).map(x=>`<option>${x}</option>`).join('')}</select></label>
- <div id=bDateBox hidden><div class=rf><label>일정 날짜<input id=bDate type=date></label><label>시간 · 선택<input id=bTime type=time></label></div></div>
- <label>제목<input id=bTitle required maxlength=100 placeholder="제목을 입력하세요"></label><label>내용<textarea id=bBody required maxlength=4000 placeholder="직원들과 공유할 내용을 입력하세요"></textarea></label>
- <p class=help>승인된 직원과 관리자가 작성자와 내용을 볼 수 있습니다.</p><button class=primary type=submit>등록</button></form>`)
- $('bTitle').focus()
-}
-async function author(){
- if(owner()){
+async function productionAuthor(){
+ if(logOwner()){
  let t=await doc('rosterPrivate/team').catch(e=>{if(e.status!==404)throw e})
  return (t&&JSON.parse(t.fields.payload.stringValue).find(p=>p.link===cloud.uid)?.nick)||cloud.email.split('@')[0]
  }
  return (await doc('montanaMembers/'+cloud.uid)).fields.name.stringValue
 }
-async function submit(){
- if(working||!$('bKind'))return
- let kind=val('bKind'),title=val('bTitle'),body=val('bBody'),date=kind==='일정'?val('bDate'):'',time=kind==='일정'?val('bTime'):'',g=kind==='공지사항'?0:1
- if(!title||!body||kind==='일정'&&!date){$('err').textContent='제목과 내용, 일정인 경우 날짜를 입력하세요.';return}
- if(!g&&!owner())return
- waitUI(true)
- try{
- let data={kind,title,body,date,time,uid:cloud.uid,author:await author()}
- let fields=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,strVal(v)]))
- let name=dbPath+groups[g]+'/'+crypto.randomUUID()
- await fireCall('commit',{writes:[{update:{name,fields},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:false}}]})
- $('modal').close();notify('게시글을 등록했습니다.');await load()
- }catch(e){if($('err'))$('err').textContent='등록하지 못했습니다. 연결과 게시판 권한을 확인하세요.'}
- finally{waitUI(false)}
-}
-async function remove(g,i){
- let d=selected
- if(working||!d||!allowed(d,g)||!await ask35('「'+field(d,'title')+'」 글을 삭제할까요?'))return
- waitUI(true)
- try{await fireCall('commit',{writes:[{delete:d.name,currentDocument:{updateTime:d.updateTime}}]});$('modal').close();notify('삭제했습니다.');await load()}
- catch{if($('err'))$('err').textContent='삭제할 수 없습니다. 새로고침 후 권한을 확인하세요.'}
- finally{waitUI(false)}
-}
-return {home,show,load,write,change,submit,open,remove,author}
+const Personal=(()=>{
+ const allowed=()=>!!cloud&&ownerAccount(cloud)&&cloud.email?.toLowerCase()==='tmdgkr94@naver.com'
+ let user='',state=null,base='',dirty=false,timer,running,seq=0,msg=''
+ const empty=()=>({memo:'',tasks:[]})
+ const ready=()=>allowed()&&user===cloud.uid
+ const home=()=>allowed()?'<section id=personal32 class="panel pad"></section>':''
+ function status(s){msg=s;if($('status32'))$('status32').textContent=s;if($('retry32'))$('retry32').hidden=!s.includes('실패')}
+ async function read(id){
+  try{const d=await doc('montanaSettlement/'+id);return [JSON.parse(d.fields.book.stringValue),d.updateTime]}
+  catch(e){if(e.status!==404)throw e;return [{hours:{},jobs:{}},null]}
+ }
+ async function load(){
+  const el=$('personal32')
+  if(!allowed()||!el)return
+  if(user!==cloud.uid){clearTimeout(timer);user=cloud.uid;state=null;dirty=false;msg='';seq++}
+  if(state)draw()
+  else el.textContent='불러오는 중…'
+  if(dirty||running)return
+  const ticket=++seq
+  try{
+   const [book]=await read(user)
+   if(ticket!==seq||!ready()||!el.isConnected||dirty||el.contains(document.activeElement))return
+   const next=book.personal32||empty()
+   if(state&&JSON.stringify(next)===base)return
+   state=next;base=JSON.stringify(next);msg='';draw()
+  }catch{if(el.isConnected&&ready())el.innerHTML='불러오기 실패 <button onclick="Personal.load()">다시 시도</button>'}
+ }
+ function changed(delay=0){seq++;dirty=true;status('저장 중…');clearTimeout(timer);timer=setTimeout(flush,delay)}
+ async function flush(){
+  clearTimeout(timer)
+  if(running)await running
+  if(!dirty||!ready())return !dirty
+  const id=user
+  running=(async()=>{
+   try{
+    while(dirty&&ready()&&id===user){
+     const [book,v]=await read(id)
+     if(!ready()||id!==user)return
+     const current=JSON.stringify(book.personal32||empty()),data=JSON.stringify(state)
+     if(current!==base&&current!==data)throw Error('conflict')
+     if(current!==data){
+      book.personal32=JSON.parse(data)
+      const update={name:dbPath+'montanaSettlement/'+id,fields:{book:strVal(JSON.stringify(book))}}
+      await fireCall('commit',{writes:[{update,currentDocument:v?{updateTime:v}:{exists:false}}]})
+     }
+     if(id!==user)return
+     base=data;dirty=JSON.stringify(state)!==base
+    }
+    if(ready())status('저장됨')
+   }catch(e){if(id===user)status(e.message==='conflict'?'저장 실패 · 다른 기기에서 변경됨. 내용을 복사한 후 새로고침하세요.':'저장 실패 · 연결을 확인하세요')}
+  })()
+  await running;running=null;return !dirty
+ }
+ function draw(){
+  const el=$('personal32')
+  if(!el||!ready()||!state)return
+  const full=page==='personal'
+  el.innerHTML=`<div class=spread><h2>${full?'개인 메모장':'할 일'}</h2>${full?btn('홈으로',"go('h')",'mini'):btn('개인 메모장 ›',"go('personal')",'mini')}</div>
+  ${full?'<textarea id=note32 aria-label="개인 메모" placeholder="기억할 내용을 적어두세요" maxlength=30000></textarea><h2>할 일</h2>':''}
+  <form id=add32><input aria-label="새 할 일" placeholder="할 일 입력" maxlength=180 required><button class=primary>추가</button></form>
+  <div id=tasks32></div><div class=spread><small id=status32 role=status></small><button class=mini id=retry32 hidden>다시 저장</button></div>`
+  if(full){$('note32').value=state.memo;$('note32').oninput=e=>{state.memo=e.target.value;changed(500)}}
+  $('retry32').onclick=flush
+  $('add32').onsubmit=e=>{e.preventDefault();const input=e.target.querySelector('input'),text=input.value.trim();if(!text||!ready())return;state.tasks.unshift({text,done:false});input.value='';list();changed();input.focus()}
+  list();status(msg)
+ }
+ function list(){
+  const el=$('tasks32'),open=el.querySelector('details')?.open
+  const rows=done=>state.tasks.map((t,i)=>t.done===done?`<div class=task32><label><input type=checkbox data-i="${i}" ${done?'checked':''}><span>${esc(t.text)}</span></label><button class=mini data-edit="${i}">수정</button><button class=mini data-remove="${i}" aria-label="할 일 삭제">×</button></div>`:'').join('')
+  const n=state.tasks.filter(t=>t.done).length
+  el.innerHTML=(rows(false)||'<p class=help>남은 할 일이 없어요.</p>')+(n?`<details ${open?'open':''}><summary>완료 ${n}개</summary>${rows(true)}</details>`:'')
+  el.onchange=e=>{if(!ready())return;state.tasks[e.target.dataset.i].done=e.target.checked;list();changed()}
+  el.onclick=e=>{
+   if(!ready())return
+   const {edit,remove}=e.target.dataset
+   if(edit!==undefined){const t=state.tasks[edit],text=prompt('할 일 수정',t.text)?.trim();if(!text)return;t.text=text.slice(0,180)}
+   else if(remove!==undefined&&confirm('이 할 일을 삭제할까요?'))state.tasks.splice(+remove,1)
+   else return
+   list();changed()
+  }
+ }
+ addEventListener('beforeunload',e=>{if(dirty&&ready()){e.preventDefault();e.returnValue=''}})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)flush()})
+ return {home,load,allowed,flush}
 })()
-
-
 const Layout38=(()=>{
  const key='montana.screen38',mq=matchMedia('(max-width:900px)'),viewport=document.querySelector('meta[name=viewport]')
  const rules=[...document.querySelector('style').sheet.cssRules].filter(r=>r.type===4&&/width:/.test(r.conditionText)).map(r=>[r,r.media.mediaText])
@@ -4694,7 +4723,7 @@ const Settlement=(()=>{
   box=book=null
  }
  async function open(type){
-  if(!allowed()||box)return
+  if(!allowed()||box||!await Personal.flush()||!allowed()||box)return
   resetEdits()
   kind=type
   month=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}).slice(0,7)
@@ -4928,7 +4957,7 @@ const Settlement=(()=>{
   <div id=tools26 hidden></div><div id=paperOptions hidden></div><div class=scroll><table class=${kind} style="min-width:${minWidth}px"><colgroup>${columns}</colgroup><thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}<th></th></tr></thead><tbody>${table}</tbody></table></div>
   <footer><strong id=bookTotal></strong></footer>
   <small>${hours?'날짜 클릭으로 메모·삭제　·　방향키 및 Enter로 이동　·　Ctrl+Z 실행 취소':'가격은 건별 최종 금액 · 건수와 관계없이 가격 열을 합산합니다.'}</small>
-  ${!version&&!Object.keys(book.hours).length?'<p>최초 등록 · 정산초기자료.json 선택 후 저장 <input type=file id=seedBook accept=".json"></p>':''}`
+  ${!Object.keys(book.jobs).length&&!Object.keys(book.hours).length?'<p>최초 등록 · 정산초기자료.json 선택 후 저장 <input type=file id=seedBook accept=".json"></p>':''}`
   box.focus({preventScroll:true})
   let previous=structuredClone(book[kind][month])
   function changed(el=null){
@@ -5065,9 +5094,9 @@ const Settlement=(()=>{
    const dialog=box
    try{
     const seed=JSON.parse(await e.target.files[0].text())
-    if(box!==dialog||dirty||version)return
+    if(box!==dialog||dirty||Object.keys(book.hours).length||Object.keys(book.jobs).length)return
     if(Object.keys(seed.hours).length!==11||Object.values(seed.jobs).flat().length!==25)throw Error()
-    book=seed
+    book={...book,hours:seed.hours,jobs:seed.jobs}
     queueSave()
     month='2026-11'
     draw()
@@ -5596,7 +5625,7 @@ const Ops28=(()=>{
     if(!result||pending||!confirm(x.n+' '+fmt(result.scale,4)+'배 제조를 완료했나요?'))return
     pending=d.inert=true
     try{
-     const author=await Board.author()
+     const author=await productionAuthor()
      if(dialog!==d)return
      const update={name:dbPath+'montanaProduction/'+made.slice(0,7)+'/entries/'+key,fields:{actor:strVal(cloud.uid),payload:strVal(JSON.stringify({...result,made,until,author}))}}
      await fireCall('commit',{writes:[{update,currentDocument:{exists:false}}]})
