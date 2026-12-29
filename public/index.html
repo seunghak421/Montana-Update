@@ -583,6 +583,7 @@ dialog[open]>.spread:first-child,#settle header:first-of-type,.head37{touch-acti
 #app .layout .tbl button.link{max-width:230px;white-space:normal}
 #app #filters27{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #app #filters27 select{width:100%}
+#rToday .rWrap.fit27{cursor:pointer}
 #rToday .rWrap.fit27:not(.big27) #rSheet{font-size:14px}
 #rToday .rWrap .rNow::after{border-width:5px!important}
 body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
@@ -617,18 +618,43 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 #ops28 #fairMonth{max-width:180px}
 #ops28 #fairMonthly{gap:6px}
 #ops28 #fairMonthly button{padding:8px 11px}
-#ops28 #fairResults table{min-width:510px}
-#ops28 #fairResults :is(th,td){white-space:nowrap}
-#ops28 #fairResults .big27{padding:12px!important}
 @media(max-width:600px){
  #ops28 .top28 button{display:none}
- #ops28 #fairResults :is(th,td){font-size:15px;padding:10px 6px}
- #ops28 #fairResults table{min-width:460px}
  #ops28 .bar28>label{flex-basis:120px;min-width:115px}
  #ops28 input[type=date]{width:100%;max-width:100%;box-sizing:border-box}
 }
 .dark #ops28{background:#192f28;color:#eef8f4}
 @media(max-width:600px){#ops28{padding-inline:12px}#ops28 .form28{gap:8px}#ops28 :is(td,th){font-size:12px;padding:8px 4px}#ops28 input,#ops28 select{font-size:16px!important}}
+
+#ops28.fair31{width:min(600px,96vw);padding-inline:22px;--fair-line:#dce6e0;--fair-head:#e5f0e9;--fair-alt:#f7faf8;--fair-muted:#63736b}
+#ops28.fair31 #fairModes{margin:0 0 10px}
+#ops28.fair31 #fairMonthly,#ops28.fair31 #fairRange{margin:0 0 12px}
+#ops28.fair31 #fairMonth{flex:0 1 160px;min-width:0}
+#ops28.fair31 .help{margin:0 0 12px;line-height:1.55;font-size:12px;color:var(--fair-muted)}
+#ops28.fair31 #fairResults>p{font-size:12px;margin:0 0 10px;color:var(--fair-muted);line-height:1.5}
+#ops28.fair31 #fairResults .report28{border:1px solid var(--fair-line);border-radius:10px}
+#ops28.fair31 #fairResults table{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#ops28.fair31 #fairResults table :is(th,td){width:20%;min-width:0;text-align:center;vertical-align:middle;padding:8px 3px;white-space:normal;overflow-wrap:anywhere;border:0;border-bottom:1px solid var(--fair-line);line-height:1.25}
+#ops28.fair31 #fairResults thead th{font-size:13px;font-weight:650;background:var(--fair-head);color:inherit;height:38px}
+#ops28.fair31 #fairResults tbody :is(th,td){height:48px;font-size:15px;background:transparent;color:inherit}
+#ops28.fair31 #fairResults tbody th{font-weight:650}
+#ops28.fair31 #fairResults tbody tr:nth-child(even){background:var(--fair-alt)}
+#ops28.fair31 #fairResults tbody tr:last-child>*{border-bottom:0}
+#ops28.fair31 .fairCount31{display:block;font-size:16px;font-weight:650;line-height:20px}
+#ops28.fair31 .fairWeekend31{display:block;font-size:11px;font-weight:500;line-height:14px;color:var(--fair-muted)}
+#ops28.fair31 .fairZero31{color:var(--fair-muted);font-weight:400}
+#ops28.fair31 #fairResults .big27{padding:12px!important}
+#ops28.fair31 #error28:empty{display:none}
+.dark #ops28.fair31{--fair-line:#39534a;--fair-head:#29433a;--fair-alt:#20382f;--fair-muted:#a9bcb3}
+@media(max-width:600px){
+ #ops28.fair31{padding-inline:12px}
+ #ops28.fair31 #fairResults table :is(th,td){padding:7px 2px}
+ #ops28.fair31 #fairResults thead th{font-size:12px;height:34px}
+ #ops28.fair31 #fairResults tbody :is(th,td){height:44px;font-size:13px}
+ #ops28.fair31 .fairCount31{font-size:15px}
+ #ops28.fair31 .fairWeekend31{font-size:10px;line-height:13px}
+ #ops28.fair31 #fairMonth{flex:0 1 140px}
+}
 </style>
 <body><script type="application/octet-stream" id="recipePack"></script><aside id=nav></aside><main id=app></main><dialog id=batch></dialog><dialog id=modal></dialog><div hidden id=toast></div><input type=file accept=".json" hidden id=file>
 <script>
@@ -4765,6 +4791,9 @@ const Settlement=(()=>{
  function holiday(period,d){
   return R.holidaysKR[period+'-'+d.padStart(2,'0')]||''
  }
+ function dateColor(period,d){
+  return holiday(period,d)||weekday(period,d)==='일'?'#b33934':weekday(period,d)==='토'?'#225da2':'#194a40'
+ }
  function label(period,d){
   return d==='일본'?d:d+'일 '+weekday(period,d)
  }
@@ -4872,7 +4901,7 @@ const Settlement=(()=>{
   const days=hours?daysFor(item):[]
   const headers=hours?['이름',...days.map(d=>{
    const name=holiday(month,d),note=item.notes?.[d]
-   const color=name||weekday(month,d)==='일'?'#b33934':weekday(month,d)==='토'?'#225da2':'#194a40'
+   const color=dateColor(month,d)
    return `<button data-date="${d}" style="color:${color}" title="${esc([name,note,'메모 · 날짜 삭제'].filter(Boolean).join(' · '))}">${label(month,d)}${note?' •':''}${name?'<em>'+esc(name)+'</em>':''}</button>`
   }),'합계']:['작업명','사이즈','건수','가격(원)','설명','진행상황']
   const keys=hours?['name',...days]:[0,1,2,3,4,5]
@@ -5127,7 +5156,7 @@ const Settlement=(()=>{
   }).join('')
   return `<section><article><h2>${period.replace('-','년 ')}월　${hours?'알바 근무시간':'차수아 작업 정산'}<small>카페몬타나</small></h2>
   <table class="${type}" style="font-size:${dates.length>20?10:dates.length>14?12:14}px"><colgroup>${widths.map(w=>w?'<col style="width:'+w+'px">':'<col>').join('')}</colgroup>
-  <thead><tr>${labels.map(label=>'<th>'+esc(label)+'</th>').join('')}</tr></thead><tbody>${body}</tbody></table>
+  <thead><tr>${labels.map((label,i)=>hours&&dates[i-1]?'<th style="color:'+dateColor(period,dates[i-1])+';print-color-adjust:exact;-webkit-print-color-adjust:exact">'+esc(label)+'</th>':'<th>'+esc(label)+'</th>').join('')}</tr></thead><tbody>${body}</tbody></table>
   ${hours?dates.filter(d=>record.notes?.[d]).map(d=>'<div style="overflow-wrap:anywhere">'+label(period,d)+' · '+esc(record.notes[d])+'</div>').join(''):'<footer>'+summary(hours,amount)+'</footer>'}</article></section>`
  }
  window.addEventListener('beforeunload',e=>{if(box&&dirty){e.preventDefault();e.returnValue=''}})
@@ -5150,7 +5179,12 @@ const Phone27=(()=>{
    return
   }
   host.classList.add('fit27')
-  if(!host.previousElementSibling?.classList.contains('open27')){
+  if(host.closest('#rToday')){
+   host.setAttribute('role','button')
+   host.setAttribute('aria-label','근무표 열기')
+   host.tabIndex=0
+   host.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();host.click()}}
+  }else if(!host.previousElementSibling?.classList.contains('open27')){
    const b=document.createElement('button')
    b.type='button'
    b.className='open27'
@@ -5295,6 +5329,7 @@ const Phone27=(()=>{
   if(!Layout38.touchTables()||!host||active||!host.matches(selector))return
   e.stopImmediatePropagation()
   e.preventDefault()
+  if(host.closest("#rToday"))return R.openCurrent()
   expand(host,e)
  },true)
  document.addEventListener('keydown',e=>{
@@ -5660,7 +5695,8 @@ const Ops28=(()=>{
   <div class="bar28" id=fairModes><button id=byMonth class=primary aria-pressed=true>월별 조회</button><button id=byRange aria-pressed=false>기간 지정</button></div>
   <div class=bar28 id=fairMonthly><button aria-label="이전 달" id=fairPrev>‹</button><input aria-label="조회 월" id=fairMonth type=month min=1900-01 max=2100-12 value="${end.slice(0,7)}"><button aria-label="다음 달" id=fairNext>›</button><button id=fairNow>이번 달</button></div>
   <div class=bar28 id=fairRange hidden>${field('시작일','fairStart',start,'date')}${field('종료일','fairEnd',end,'date')}<button class=primary id=runFair>조회</button></div>
-  <p class=help>관리자 작성본 기준 · 덕산은 오픈에 포함됩니다. 괄호는 전체 횟수 중 토·일 근무 횟수입니다. 최장 연속근무는 선택 기간 안에서 계산합니다.</p><div id=fairResults></div>`)
+  <p class=help>관리자 작성본 기준 · 덕산은 오픈에 합산하며, 괄호는 토·일 근무 횟수입니다. 최장 연속근무는 조회 기간 기준입니다.</p><div id=fairResults></div>`)
+  d.classList.add('fair31')
   const run=$('runFair'),picker=$('fairMonth')
   let monthly=true,request=0
   function mode(byMonth){
@@ -5731,11 +5767,13 @@ const Ops28=(()=>{
      }
     }
     function shiftCount(row,kind){
-     const total=row.shifts.get(kind)||0, weekend=row.weekends.get(kind)
-     return weekend?total+'(주말'+weekend+')':total
+     const total=row.shifts.get(kind)||0,weekend=row.weekends.get(kind)||0
+     return `<td><span class="fairCount31${total===0?' fairZero31':''}">${total}</span><small class=fairWeekend31>${weekend?'(주말'+weekend+')':''}</small></td>`
     }
     const data=[...counts.values()]
-    output.innerHTML=`<p>${from} ~ ${to} · 근무표 ${covered}일 · 등록 직원 ${data.length}명</p>`+(missing.length?'<p class=note28>근무표 없음 · '+missing.join(', ')+'</p>':'')+(data.length?report(['직원',...kinds,'최장 연속'],data.map(r=>[r.name,...kinds.map(k=>shiftCount(r,k)),r.longest])):'집계할 근무가 없습니다.')
+    const headings=['직원',...kinds,'최장 연속']
+    const table='<div class=report28><table aria-label="근무 형평성 분석"><thead><tr>'+headings.map(h=>'<th scope=col>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>`<tr><th scope=row>${esc(r.name)}</th>${kinds.map(k=>shiftCount(r,k)).join('')}<td><span class="fairCount31${r.longest===0?' fairZero31':''}">${r.longest}일</span></td></tr>`).join('')+'</tbody></table></div>'
+    output.innerHTML=`<p>${from} ~ ${to} · 근무표 ${covered}일 · 등록 직원 ${data.length}명</p>`+(missing.length?'<p class=note28>근무표 없음 · '+missing.join(', ')+'</p>':'')+(data.length?table:'집계할 근무가 없습니다.')
    }catch(e){if(dialog===d&&ticket===request){output.textContent='';error(e)}}
   }
   query()
