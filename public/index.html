@@ -665,7 +665,13 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 .task32{padding:6px 0;border-bottom:1px solid var(--l)}
 .task32 label{cursor:pointer;min-height:36px;overflow-wrap:anywhere}
 .task32 input{width:20px;height:20px;accent-color:#1d5a50;flex:none}
-.task32 input:checked+span{text-decoration:line-through;color:var(--mut)}
+.task32 label b{font-weight:500}
+.task32 label small{display:block;color:var(--mut);font-size:12px;margin-top:3px}
+#tasks32 details{border-top:1px solid var(--l)}
+#tasks32 .mini{padding:6px 9px;min-height:34px}
+#tasks32 [data-hold]{color:var(--g);background:#e4f3ea}
+.dark #tasks32 [data-hold]{color:#b8eed8;background:#25493e}
+.task32 input:checked+span b{text-decoration:line-through;color:var(--mut)}
 #tasks32 summary{cursor:pointer;padding:12px 0;font-weight:600}
 #status32{color:var(--mut);margin-top:6px}
 </style>
@@ -3138,15 +3144,37 @@ const Personal=(()=>{
   list();status(msg)
  }
  function list(){
-  const el=$('tasks32'),open=el.querySelector('details')?.open
-  const rows=done=>state.tasks.map((t,i)=>t.done===done?`<div class=task32><label><input type=checkbox data-i="${i}" ${done?'checked':''}><span>${esc(t.text)}</span></label><button class=mini data-edit="${i}">수정</button><button class=mini data-remove="${i}" aria-label="할 일 삭제">×</button></div>`:'').join('')
-  const n=state.tasks.filter(t=>t.done).length
-  el.innerHTML=(rows(false)||'<p class=help>남은 할 일이 없어요.</p>')+(n?`<details ${open?'open':''}><summary>완료 ${n}개</summary>${rows(true)}</details>`:'')
-  el.onchange=e=>{if(!ready())return;state.tasks[e.target.dataset.i].done=e.target.checked;list();changed()}
+  const el=$('tasks32')
+  const groups={todo:[],hold:[],done:[]}
+  state.tasks.forEach((t,i)=>groups[t.done?'done':t.held?'hold':'todo'].push(i))
+  const time=i=>Date.parse(state.tasks[i].completedAt)||0
+  groups.done.sort((a,b)=>time(b)-time(a))
+  const fmt=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+  function row(i){
+   const t=state.tasks[i]
+   const stamp=t.done?'<small>'+(time(i)?fmt.format(time(i))+' 완료':'완료 시각 미기록')+'</small>':''
+   const hold=t.done?'':`<button class=mini data-hold="${i}">${t.held?'재개':'보류'}</button>`
+   return `<div class=task32><label><input type=checkbox data-i="${i}" ${t.done?'checked':''}><span><b>${esc(t.text)}</b>${stamp}</span></label>${hold}<button class=mini data-edit="${i}">수정</button><button class=mini data-remove="${i}" aria-label="할 일 삭제">×</button></div>`
+  }
+  function section(key,title){
+   const ids=groups[key],open=el.querySelector('#'+key+'33')?.open
+   return `<details id="${key}33" ${open?'open':''}><summary>${title} 목록 · ${ids.length}개</summary>${ids.map(row).join('')||'<p class=help>'+title+'한 할 일이 없어요.</p>'}</details>`
+  }
+  el.innerHTML=(groups.todo.map(row).join('')||'<p class=help>진행 중인 할 일이 없어요.</p>')+section('hold','보류')+section('done','완료')
+  el.onchange=e=>{
+   if(!ready()||!e.target.matches('input[data-i]'))return
+   const t=state.tasks[e.target.dataset.i]
+   t.done=e.target.checked
+   t.held=false
+   if(t.done)t.completedAt=new Date().toISOString()
+   else delete t.completedAt
+   list();changed()
+  }
   el.onclick=e=>{
    if(!ready())return
-   const {edit,remove}=e.target.dataset
-   if(edit!==undefined){const t=state.tasks[edit],text=prompt('할 일 수정',t.text)?.trim();if(!text)return;t.text=text.slice(0,180)}
+   const {edit,remove,hold}=e.target.dataset
+   if(hold!==undefined){const t=state.tasks[hold];t.held=!t.held}
+   else if(edit!==undefined){const t=state.tasks[edit],text=prompt('할 일 수정',t.text)?.trim();if(!text)return;t.text=text.slice(0,180)}
    else if(remove!==undefined&&confirm('이 할 일을 삭제할까요?'))state.tasks.splice(+remove,1)
    else return
    list();changed()
