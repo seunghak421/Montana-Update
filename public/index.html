@@ -658,7 +658,7 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 #personal32{margin:0 auto 18px;max-width:100%;color:inherit}
 #app>#personal32{max-width:800px}
 #personal32 h2{font-size:18px;margin:0}
-#personal32 textarea{width:100%;margin:16px 0 22px;min-height:32vh;padding:16px;border:1px solid var(--l);border-radius:10px;background:transparent;color:inherit;font:inherit;line-height:1.7;resize:vertical}
+#editor34 textarea{width:100%;margin:16px 0 22px;min-height:32vh;padding:16px;border:1px solid var(--l);border-radius:10px;background:transparent;color:inherit;font:inherit;line-height:1.7;resize:vertical}
 #add32,.task32,.task32 label{display:flex;align-items:center;gap:8px}
 #add32{margin:14px 0 4px}
 #add32 input,.task32 label{flex:1;min-width:0;font-size:16px}
@@ -673,6 +673,20 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 .dark #tasks32 [data-hold]{color:#b8eed8;background:#25493e}
 .task32 input:checked+span b{text-decoration:line-through;color:var(--mut)}
 #tasks32 summary{cursor:pointer;padding:12px 0;font-weight:600}
+#personal32 .fold34{padding:6px 0;background:none;border:0;font-size:18px;font-weight:700}
+.fold34:before{content:'▾';font-size:15px}
+.fold34[aria-expanded=false]:before{content:'▸'}
+.memoHead34{padding-top:14px;margin-top:6px;border-top:1px solid var(--l)}
+#personal32 .entry34{display:block;width:100%;padding:12px;text-align:left;margin-top:8px;background:transparent;border:1px solid var(--l)}
+.entry34>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.entry34 span{font-weight:400;color:var(--mut);font-size:14px;margin-top:3px}
+#editor34{width:min(520px,94vw);padding:20px;border:none;border-radius:16px;color:inherit;max-height:90dvh;font-size:16px}
+#editor34::backdrop{background:#09251fa6}
+.dark #editor34{background:#192f28;color:#eef8f4}
+#title34{margin-top:14px;font-size:16px}
+#editor34 textarea{min-height:26dvh;display:block;margin:10px 0 16px}
+#del34{color:#b33934}
+#editor34 .close27{display:none!important}
 #status32{color:var(--mut);margin-top:6px}
 </style>
 <body><script type="application/octet-stream" id="recipePack"></script><aside id=nav></aside><main id=app></main><dialog id=batch></dialog><dialog id=modal></dialog><div hidden id=toast></div><input type=file accept=".json" hidden id=file>
@@ -3094,11 +3108,11 @@ const Personal=(()=>{
   if(user!==cloud.uid){clearTimeout(timer);user=cloud.uid;state=null;dirty=false;msg='';seq++}
   if(state)draw()
   else el.textContent='불러오는 중…'
-  if(dirty||running)return
+  if(dirty||running||$('editor34'))return
   const ticket=++seq
   try{
    const [book]=await read(user)
-   if(ticket!==seq||!ready()||!el.isConnected||dirty||el.contains(document.activeElement))return
+   if(ticket!==seq||!ready()||!el.isConnected||dirty||$('editor34')||el.contains(document.activeElement))return
    const next=book.personal32||empty()
    if(state&&JSON.stringify(next)===base)return
    state=next;base=JSON.stringify(next);msg='';draw()
@@ -3134,14 +3148,54 @@ const Personal=(()=>{
   const el=$('personal32')
   if(!el||!ready()||!state)return
   const full=page==='personal'
-  el.innerHTML=`<div class=spread><h2>${full?'개인 메모장':'할 일'}</h2>${full?btn('홈으로',"go('h')",'mini'):btn('개인 메모장 ›',"go('personal')",'mini')}</div>
-  ${full?'<textarea id=note32 aria-label="개인 메모" placeholder="기억할 내용을 적어두세요" maxlength=30000></textarea><h2>할 일</h2>':''}
-  <form id=add32><input aria-label="새 할 일" placeholder="할 일 입력" maxlength=180 required><button class=primary>추가</button></form>
-  <div id=tasks32></div><div class=spread><small id=status32 role=status></small><button class=mini id=retry32 hidden>다시 저장</button></div>`
-  if(full){$('note32').value=state.memo;$('note32').oninput=e=>{state.memo=e.target.value;changed(500)}}
+  el.innerHTML=`<div class=spread><button class=fold34 aria-expanded=true aria-controls=todo34>할 일</button>${full?btn('홈으로',"go('h')",'mini'):btn('개인 메모장 ›',"go('personal')",'mini')}</div>
+  <div id=todo34><form id=add32><input aria-label="새 할 일" placeholder="할 일 입력" maxlength=180 required><button class=primary>추가</button></form>
+  <div id=tasks32></div></div>
+  <div class="spread memoHead34"><button class=fold34 aria-expanded=true aria-controls=notes34>메모</button><button class=mini id=new34>＋ 메모 추가</button></div>
+  <div id=notes34></div><div class=spread><small id=status32 role=status></small><button class=mini id=retry32 hidden>다시 저장</button></div>`
+  for(const b of el.querySelectorAll('.fold34')){
+   const target=$(b.getAttribute('aria-controls'))
+   b.onclick=()=>{target.hidden=!target.hidden;b.setAttribute('aria-expanded',String(!target.hidden))}
+  }
+  $('new34').onclick=()=>editNote()
+  notes()
   $('retry32').onclick=flush
   $('add32').onsubmit=e=>{e.preventDefault();const input=e.target.querySelector('input'),text=input.value.trim();if(!text||!ready())return;state.tasks.unshift({text,done:false});input.value='';list();changed();input.focus()}
   list();status(msg)
+ }
+ function entries(){return state.notes??(state.memo?[{title:'기존 메모',body:state.memo}]:[])}
+ function notes(){
+  const box=$('notes34')
+  box.innerHTML=entries().map((n,i)=>`<button class=entry34 data-note="${i}"><strong>${esc(n.title||'제목 없음')}</strong><span>${esc(n.body)}</span></button>`).join('')||'<p class=help>등록된 메모가 없어요.</p>'
+  box.onclick=e=>{const b=e.target.closest('[data-note]');if(b)editNote(+b.dataset.note)}
+ }
+ function editNote(i){
+  if(!ready()||$('editor34'))return
+  const original=state,items=entries(),n=items[i]||{title:'',body:''},d=document.createElement('dialog')
+  d.id='editor34'
+  d.setAttribute('aria-labelledby','heading34')
+  d.innerHTML=`<form><div class=spread><strong id=heading34>${i==null?'메모 추가':'메모 수정'}</strong><button type=button aria-label="닫기" id=exit34>×</button></div>
+  <input id=title34 aria-label="메모 제목" placeholder="제목 (선택)" maxlength=100>
+  <textarea id=note32 aria-label="메모 내용" placeholder="내용을 입력하세요" maxlength=30000></textarea>
+  <div class=spread>${i==null?'<span></span>':'<button type=button id=del34>삭제</button>'}<button class=primary type=submit>저장</button></div></form>`
+  $('personal32').append(d)
+  const title=$('title34'),body=$('note32')
+  title.value=n.title;body.value=n.body
+  const close=()=>{d.close();d.remove()}
+  $('exit34').onclick=()=>{if(title.value===n.title&&body.value===n.body||confirm('작성한 변경사항을 버릴까요?'))close()}
+  d.oncancel=e=>{e.preventDefault();$('exit34').click()}
+  d.onkeydown=e=>e.stopPropagation()
+  function commit(remove){
+   if(!ready()||state!==original)return
+   if(i!=null)items.splice(i,1)
+   if(!remove)items.unshift({title:title.value.trim(),body:body.value})
+   state.notes=items;delete state.memo
+   close();notes();changed()
+   if($('notes34').hidden)$('personal32').querySelector('[aria-controls=notes34]').click()
+  }
+  if(i!=null)$('del34').onclick=()=>{if(confirm('이 메모를 삭제할까요?'))commit(true)}
+  d.querySelector('form').onsubmit=e=>{e.preventDefault();if(!title.value.trim()&&!body.value.trim()){body.focus();return}commit(false)}
+  d.showModal();(i==null?title:body).focus()
  }
  function list(){
   const el=$('tasks32')
