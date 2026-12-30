@@ -5796,7 +5796,7 @@ const Ops28=(()=>{
   }catch(e){if(dialog===d)error(e)}
  }
  const assetFields=[['name','장비·시설명'],['place','설치 위치'],['model','모델명'],['serial','시리얼 번호'],['bought','구매일','date'],['price','구매가 (원)','number'],['vendor','수리 업체'],['phone','연락처'],['last','최근 정기 관리일','date'],['interval','관리 주기 (일)','number'],['part','소모품'],['url','매뉴얼 링크','url'],['memo','관리 방법','textarea']]
- const eventFields=[['date','작업일','date'],['kind','작업 구분','select'],['cost','비용 (원)','number'],['technician','업체 / 담당자'],['problem','고장 증상'],['action','조치 내용','textarea']]
+ const eventFields=[['date','작업일','date'],['kind','작업 구분','select'],['cost','비용 (원)','number'],['technician','업체 / 담당자'],['costDetail','상세 비용 설명','textarea'],['problem','고장 증상'],['action','조치 내용','textarea']]
  function nextDate(x){
   if(!x.interval||!x.last)return ''
   const date=new Date(x.last+'T00:00:00Z')
@@ -5813,9 +5813,15 @@ const Ops28=(()=>{
     root.innerHTML='<form><div class=form28>'+fields.map(([key,label,type='text'])=>{
      const v=entry[key]??''
      const control=type==='textarea'?'<textarea rows=3>'+esc(v)+'</textarea>':type==='select'?'<select>'+options(['정기 관리','고장·수리','소모품 교체','시설 점검'].map(v=>[v,v]),v)+'</select>':'<input type="'+type+'" value="'+esc(v)+'" '+(type==='number'?'min="0" step="1"':'')+(key==='interval'?' max="36500"':'')+'>'
-     return '<label>'+label+control+'</label>'
+     return '<label'+(key==='costDetail'?' style="grid-column:1/-1"':'')+'>'+label+control+'</label>'
     }).join('')+'</div><div class=bar28><button type=button>취소</button><button class=primary>저장</button></div></form>'
     const f=root.querySelector('form')
+    if(fields===eventFields){
+     f.elements[4].placeholder='예) 부품비 30,000원 · 출장비 20,000원'
+     f.elements[4].rows=2
+     if(entry.action)f.querySelector('.primary').textContent='수정 저장'
+    }
+    d.scrollTop=0
     f.oninput=()=>edited=true
     f.querySelector('button').onclick=()=>{if(!edited||confirm('입력을 취소할까요?')){edited=false;listAssets()}}
     f.onsubmit=e=>{
@@ -5840,20 +5846,31 @@ const Ops28=(()=>{
       <div class=bar28>${admin()?`<button data-edit="${i}">정보 수정</button><button data-log="${i}">＋ 관리 기록</button>`:''}
       ${/^https?:\/\//i.test(x.url)?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">매뉴얼 열기</a>':''}</div>
       ${report(['항목','등록 정보'],assetFields.filter(([k])=>k!=='url'&&x[k]).map(([k,l])=>[l,k==='price'?won(+x[k]):x[k]]))}
-      <p>누적 관리비 ${won(cost)} · ${events.length}건</p>${events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(v=>`<div class=note28><b>${esc(v.date)} · ${esc(v.kind)} · ${won(+v.cost)}</b><br>${[v.technician,v.problem,v.action].filter(Boolean).map(esc).join(' · ')}</div>`).join('')}</details>`
+      <p>누적 관리비 ${won(cost)} · ${events.length}건</p>${events.map((v,j)=>({v,j})).sort((a,b)=>b.v.date.localeCompare(a.v.date)).map(({v,j})=>`<div class=note28><div class=spread><b>${esc(v.date)} · ${esc(v.kind)} · ${won(+v.cost)}</b>${admin()?`<button class=mini data-record="${j}" data-asset="${i}">수정</button>`:''}</div>
+      ${[['상세 비용',v.costDetail],['업체 / 담당자',v.technician],['고장 증상',v.problem],['조치 내용',v.action]].filter(([,text])=>text).map(([label,text])=>`<div style="white-space:pre-wrap;margin-top:5px"><b>${label}</b>　${esc(text)}</div>`).join('')}</div>`).join('')}</details>`
      }).join('')||'<p>등록된 장비가 없습니다.</p>'
      if(!admin())return
      root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
       const i=+b.dataset.edit
-      form(assetFields,value[i],(a,r)=>Object.assign(a[i],r))
+      form(assetFields,value[i],(a,r)=>{if(a[i].last!==r.last)a[i].priorLast=r.last;Object.assign(a[i],r)})
      })
-     root.querySelectorAll('[data-log]').forEach(b=>b.onclick=()=>{
-      const i=+b.dataset.log
-      form(eventFields,{date:today()},(a,r)=>{
-       a[i].events.push(r)
-       if(r.kind==='정기 관리'&&r.date>(a[i].last||''))a[i].last=r.date
+     function record(i,j){
+      if(!admin())return
+      const old=value[i].events?.[j]
+      form(eventFields,old||{date:today()},(a,r)=>{
+       const x=a[i],events=x.events??=[]
+       const wasLatest=old?.kind==='정기 관리'&&old.date===x.last
+       if(old)Object.assign(events[j],r)
+       else events.push(r)
+       if(wasLatest)x.last=events.filter(e=>e.kind==='정기 관리').reduce((last,e)=>e.date>last?e.date:last,x.priorLast||'')
+       else if(r.kind==='정기 관리'&&r.date>(x.last||'')){
+        if(x.last&&!events.some(e=>e.kind==='정기 관리'&&e.date===x.last))x.priorLast=x.last
+        x.last=r.date
+       }
       })
-     })
+     }
+     root.querySelectorAll('[data-log]').forEach(b=>b.onclick=()=>record(+b.dataset.log))
+     root.querySelectorAll('[data-record]').forEach(b=>b.onclick=()=>record(+b.dataset.asset,+b.dataset.record))
     }
     $('assetSearch').oninput=draw
     draw()
