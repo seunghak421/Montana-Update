@@ -688,6 +688,10 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 #del34{color:#b33934}
 #editor34 .close27{display:none!important}
 #status32{color:var(--mut);margin-top:6px}
+#shared35{display:flex;align-items:center;gap:14px;padding:14px 18px;margin:12px 0}
+#shared35 div{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+#sharedText35{display:block;width:100%;min-height:130px;padding:12px;border:1px solid var(--l);border-radius:9px;margin:14px 0;background:transparent;color:inherit;font:inherit}
+@media(max-width:600px){#shared35{flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px}#shared35 div{order:3;flex-basis:100%}}
 </style>
 <body><script type="application/octet-stream" id="recipePack"></script><aside id=nav></aside><main id=app></main><dialog id=batch></dialog><dialog id=modal></dialog><div hidden id=toast></div><input type=file accept=".json" hidden id=file>
 <script>
@@ -3577,6 +3581,7 @@ async function show(background=false){
 function paint(){
  $('app').innerHTML=`<header><h1>${!A()&&page==='leave'?'내 연차':pages[page]}</h1><div class=row>${B('새로고침','show()')}${page==='employees'?ok('edit()','직원 추가'):''}</div></header><div id=rView></div>`
  $('rView').innerHTML=page==='employees'?people():page==='leave'?leave():calendar()
+ if($('shared35'))sharedMemo35()
  if(page==='leave'&&A()&&lastOpen)document.querySelectorAll('.rAnnual details').forEach((el,i)=>el.open=!!lastOpen[i])
  lastOpen=null
  if(page==='leave'){
@@ -4127,13 +4132,53 @@ function center314(){
   if(cell&&m===mon())cell.scrollIntoView({block:'center',inline:'center',behavior:'instant'})
  })
 }
+async function sharedMemo35(){
+ const box=$('shared35'),mm=m,path=U+'memo_'+mm,id=cloud.uid
+ let value='',version
+ const current=()=>box.isConnected&&cloud?.uid===id&&m===mm
+ try{
+  const d=await doc(path)
+  version=d.updateTime
+  value=d.fields.memo.stringValue
+ }catch(e){
+  if(e.status!==404){box.textContent='공용 메모를 불러오지 못했습니다. 새로고침해 주세요.';return}
+ }
+ function draw(){
+  if(!current())return
+  box.innerHTML='<strong>공용 메모</strong><div></div>'+(A()?'<button class=mini>수정</button>':'')
+  box.querySelector('div').textContent=value||'등록된 메모가 없습니다.'
+  if(A())box.querySelector('button').onclick=edit
+ }
+ function edit(){
+  if(!current()||!A())return
+  pop(mm+' 공용 메모','<textarea id=sharedText35 aria-label="공용 메모" maxlength=2000 placeholder="전 직원이 볼 수 있는 메모를 입력하세요"></textarea><div class=spread><small>저장하면 직원 화면에 공개됩니다.</small><button class=primary id=save35>저장</button></div>')
+  const input=$('sharedText35'),button=$('save35')
+  input.value=value;input.focus()
+  button.onclick=async()=>{
+   if(!A()||cloud?.uid!==id||button.disabled)return
+   const memo=input.value.trim()
+   button.disabled=input.disabled=true
+   try{
+    const update={name:dbPath+path,fields:{memo:strVal(memo)}}
+    await fireCall('commit',{writes:[{update,currentDocument:version?{updateTime:version}:{exists:false}}]})
+    if(input.isConnected)$('modal').close()
+    if(page==='roster'&&m===mm&&$('shared35'))sharedMemo35()
+    notify('공용 메모를 저장했습니다.')
+   }catch(e){
+    button.disabled=input.disabled=false
+    if(input.isConnected)bad(msg(e))
+   }
+  }
+ }
+ draw()
+}
 function calendar(){
  let a=A(),h=a&&H?snapshot(H,T):H,ds=dates(m),start=add(ds[0],-wd(ds[0])),weeks=Math.ceil((wd(ds[0])+ds.length)/7)
  let tools=`<div class="row rBar">${B('‹','move(-1)')}${inp('rMonth',m,'month','onchange="R.move(0,this.value)" style="width:154px"')}${B('›','move(1)')}${B('이번 달','move(0)')}${h?B(mode?'달력':'목록','toggle()')+(a?B('인쇄 · PDF 공유','print()')+B('Word',"export37('word')")+B('CSV',"export37('csv')"):''):''}</div>`
  if(a)tools+=`<div class="row rBar">${B('근무표 가져오기','importPanel()')}</div>`
  if(!h)return tools+`<div class="panel pad"><h3>${m} · ${a?'작성 전':'아직 공개된 근무표가 없습니다.'}</h3>${a?(T.some(eligible)?ok('setup()','근무설정'):'근무 기간에 맞는 직원을 먼저 등록하세요. '+btn('직원 정보',"go('employees')",'mini')):''}</div>`
  if(a)tools+=`<div class="row rBar"><b>${H.pub?(H.dirty?'수정 중 · 기존 공개본 유지':'공개됨 '+H.when):'작성 중 · 비공개'}</b>${H.lock?'':B('근무설정','setup()')+B('근무표 삭제','erase()','mini danger')}${H.lock?'':B('근무교환','swap()')}${B('예약 손님','reservations()')}${B('검토','review()')}${B(H.lock?'잠금 해제':'확정 · 잠금','lock()')}${H.pub?B('공개 취소','publish(-1)'):''}${ok('publish(1)',H.pub?'다시 공개':'직원 공개')}</div>`
- return tools+personBar(h,m,mineId313())+sheet(m,H,T,nearby)
+ return tools+personBar(h,m,mineId313())+sheet(m,H,T,nearby)+'<section id=shared35 class=panel>공용 메모 확인 중…</section>'
 }
 function move(n,x){if(!n&&!x)mode=false;let z=new Date(m+'-01');z.setUTCMonth(z.getUTCMonth()+n);let next=n?iso(z).slice(0,7):x||mon();if(next>='1900-01'&&next<='2100-12'){m=next;show()}}
 function toggle(k){
