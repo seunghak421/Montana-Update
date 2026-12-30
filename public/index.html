@@ -690,8 +690,10 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 #status32{color:var(--mut);margin-top:6px}
 #shared35{display:flex;align-items:center;gap:14px;padding:14px 18px;margin:12px 0}
 #shared35 div{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
-#sharedText35{display:block;width:100%;min-height:130px;padding:12px;border:1px solid var(--l);border-radius:9px;margin:14px 0;background:transparent;color:inherit;font:inherit}
-@media(max-width:600px){#shared35{flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px}#shared35 div{order:3;flex-basis:100%}}
+#sharedText35{flex:1;min-width:0;min-height:44px;resize:none;overflow:hidden;padding:10px 12px;border:1px solid var(--l);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.5}
+#sharedText35:focus{outline:2px solid #598780}
+#shared35 small{color:var(--mut);max-width:160px}
+@media(max-width:600px){#shared35{flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px}#shared35 div,#sharedText35{order:3;flex-basis:100%}}
 </style>
 <body><script type="application/octet-stream" id="recipePack"></script><aside id=nav></aside><main id=app></main><dialog id=batch></dialog><dialog id=modal></dialog><div hidden id=toast></div><input type=file accept=".json" hidden id=file>
 <script>
@@ -4132,45 +4134,60 @@ function center314(){
   if(cell&&m===mon())cell.scrollIntoView({block:'center',inline:'center',behavior:'instant'})
  })
 }
+const pendingMemo35=new Map()
+window.addEventListener('beforeunload',e=>{if(pendingMemo35.size){e.preventDefault();e.returnValue=''}})
 async function sharedMemo35(){
- const box=$('shared35'),mm=m,path=U+'memo_'+mm,id=cloud.uid
- let value='',version
+ const box=$('shared35'),mm=m,path=U+'memo_'+mm,id=cloud.uid,key=id+'/'+path
  const current=()=>box.isConnected&&cloud?.uid===id&&m===mm
- try{
-  const d=await doc(path)
-  version=d.updateTime
-  value=d.fields.memo.stringValue
- }catch(e){
-  if(e.status!==404){box.textContent='공용 메모를 불러오지 못했습니다. 새로고침해 주세요.';return}
- }
- function draw(){
-  if(!current())return
-  box.innerHTML='<strong>공용 메모</strong><div></div>'+(A()?'<button class=mini>수정</button>':'')
-  box.querySelector('div').textContent=value||'등록된 메모가 없습니다.'
-  if(A())box.querySelector('button').onclick=edit
- }
- function edit(){
-  if(!current()||!A())return
-  pop(mm+' 공용 메모','<textarea id=sharedText35 aria-label="공용 메모" maxlength=2000 placeholder="전 직원이 볼 수 있는 메모를 입력하세요"></textarea><div class=spread><small>저장하면 직원 화면에 공개됩니다.</small><button class=primary id=save35>저장</button></div>')
-  const input=$('sharedText35'),button=$('save35')
-  input.value=value;input.focus()
-  button.onclick=async()=>{
-   if(!A()||cloud?.uid!==id||button.disabled)return
-   const memo=input.value.trim()
-   button.disabled=input.disabled=true
-   try{
-    const update={name:dbPath+path,fields:{memo:strVal(memo)}}
-    await fireCall('commit',{writes:[{update,currentDocument:version?{updateTime:version}:{exists:false}}]})
-    if(input.isConnected)$('modal').close()
-    if(page==='roster'&&m===mm&&$('shared35'))sharedMemo35()
-    notify('공용 메모를 저장했습니다.')
-   }catch(e){
-    button.disabled=input.disabled=false
-    if(input.isConnected)bad(msg(e))
-   }
+ let state=pendingMemo35.get(key)
+ if(!state){
+  state={value:'',saved:'',version:null}
+  try{
+   const d=await doc(path)
+   state.version=d.updateTime
+   state.value=state.saved=d.fields.memo.stringValue
+  }catch(e){
+   if(e.status!==404){box.textContent='공용 메모를 불러오지 못했습니다. 새로고침해 주세요.';return}
   }
  }
- draw()
+ if(!current())return
+ if(!A()){
+  box.innerHTML='<strong>공용 메모</strong><div></div>'
+  box.lastElementChild.textContent=state.saved||'등록된 메모가 없습니다.'
+  return
+ }
+ box.innerHTML='<label for=sharedText35><strong>공용 메모</strong></label><textarea id=sharedText35 rows=1 maxlength=2000 placeholder="여기에 입력하면 전 직원에게 공유됩니다"></textarea><small role=status></small>'
+ const input=$('sharedText35'),status=box.lastElementChild
+ input.value=state.value
+ function fit(){input.style.height='auto';input.style.height=input.scrollHeight+2+'px'}
+ fit()
+ state.display=()=>{status.textContent=state.error|| (state.busy?'저장 중…':state.value!==state.saved?'저장 대기':state.version?'저장됨':'')}
+ state.display()
+ async function saveMemo(){
+  clearTimeout(state.timer)
+  if(state.busy||!A()||cloud?.uid!==id)return
+  state.busy=true;state.error='';state.display()
+  try{
+   while(state.saved!==state.value&&A()&&cloud?.uid===id){
+    const memo=state.value
+    const update={name:dbPath+path,fields:{memo:strVal(memo)}}
+    const result=await fireCall('commit',{writes:[{update,currentDocument:state.version?{updateTime:state.version}:{exists:false}}]})
+    state.version=result.writeResults[0].updateTime
+    state.saved=memo
+   }
+   if(state.saved===state.value)pendingMemo35.delete(key)
+  }catch(e){
+   state.error=[409,412].includes(e.status)?'저장 충돌 · 내용을 복사한 뒤 새로고침하세요':'저장 실패 · 다시 입력하거나 칸 밖을 눌러 재시도하세요'
+   if(!current())notify(mm+' 공용 메모 저장 실패')
+  }finally{state.busy=false;state.display()}
+ }
+ input.oninput=()=>{
+  fit();state.value=input.value;state.error=''
+  pendingMemo35.set(key,state);state.display()
+  clearTimeout(state.timer);state.timer=setTimeout(saveMemo,600)
+ }
+ input.onblur=()=>{if(pendingMemo35.has(key))saveMemo()}
+ input.onkeydown=e=>e.stopPropagation()
 }
 function calendar(){
  let a=A(),h=a&&H?snapshot(H,T):H,ds=dates(m),start=add(ds[0],-wd(ds[0])),weeks=Math.ceil((wd(ds[0])+ds.length)/7)
