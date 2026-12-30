@@ -694,6 +694,18 @@ body:has(.big27) .big27 table :is(input,textarea,select){font-size:16px}
 #sharedText35:focus{outline:2px solid #598780}
 #shared35 small{color:var(--mut);max-width:160px}
 @media(max-width:600px){#shared35{flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px}#shared35 div,#sharedText35{order:3;flex-basis:100%}}
+#assetList.grid38{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 6px}
+.grid38 p{grid-column:1/-1}
+#ops28 .tile38{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;aspect-ratio:1;width:100%;min-width:0;padding:14px;text-align:left;white-space:normal;border-radius:14px;border:1px solid var(--l);background:transparent;color:inherit;overflow:hidden}
+#ops28 .tile38:hover,#ops28 .tile38[aria-pressed=true],#ops28 .tile38.over38{border-color:#348670;background:#498f7614;box-shadow:inset 0 0 0 1px #348670}
+.tile38[draggable=true]{cursor:grab}
+.tile38 strong{font-size:17px;line-height:1.28;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
+.tile38 .place38{font-size:13px;font-weight:400;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
+.tile38 .foot38{margin-top:auto;font-size:13px;font-weight:550}
+.tag38{padding:3px 8px;border-radius:6px;font-size:11px;background:#def3ea;color:#195f4c}
+.tag38.late38{background:#ffebe4;color:#a53720}
+.tag38.none38{background:#edf0ef;color:#51625a}
+@media(max-width:700px){#assetList.grid38{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#ops28 .tile38{padding:10px;gap:2px}.tile38 strong{font-size:15px;margin-top:3px}#ops28 #assetSearch{flex-basis:100%}}
 </style>
 <body><script type="application/octet-stream" id="recipePack"></script><aside id=nav></aside><main id=app></main><dialog id=batch></dialog><dialog id=modal></dialog><div hidden id=toast></div><input type=file accept=".json" hidden id=file>
 <script>
@@ -5834,21 +5846,65 @@ const Ops28=(()=>{
      commit('equipment',next,version,equipment)
     }
    }
+   let order=value.map((_,i)=>i),moving=false,pick=null,selected=null,search=''
    function listAssets(){
     $('error28').textContent=''
-    root.innerHTML=`<div class=bar28><input type=search placeholder="이름·위치·모델 검색" aria-label="장비 검색" id=assetSearch>${admin()?'<button class=primary id=newAsset>＋ 등록</button>':''}</div><div id=assetList></div>`
-    if(admin())$('newAsset').onclick=()=>form(assetFields,{},(a,r)=>a.push({...r,events:[]}))
+    root.innerHTML=`<div class=bar28>${moving?'<b>위치 변경</b><button id=cancel38>취소</button><button class=primary id=save38>순서 저장</button>':'<input type=search placeholder="이름·위치·모델 검색" aria-label="장비 검색" id=assetSearch>'+(admin()?((value.length>1?'<button id=move38>위치 변경</button>':'')+'<button class=primary id=newAsset>＋ 등록</button>'):'')}</div>${moving?'<p class=help>카드를 끌거나 서로 바꿀 두 카드를 차례로 선택하세요.</p>':''}<div id=assetList></div>`
+    if(moving){
+     $('cancel38').onclick=()=>{moving=edited=false;pick=null;order=value.map((_,i)=>i);listAssets()}
+     $('save38').onclick=()=>{if(admin())commit('equipment',order.map(i=>value[i]),version,equipment)}
+    }else{
+     $('assetSearch').value=search
+     if($('move38'))$('move38').onclick=()=>{moving=true;selected=null;listAssets()}
+     if(admin())$('newAsset').onclick=()=>form(assetFields,{},(a,r)=>a.push({...r,events:[]}))
+    }
+    function swap(a,b){
+     if(a!==b){[order[a],order[b]]=[order[b],order[a]];edited=true}
+     pick=null;draw()
+    }
     function draw(){
-     const query=norm($('assetSearch').value)
-     $('assetList').innerHTML=value.map((x,i)=>({x,i,due:nextDate(x)})).filter(({x})=>norm([x.name,x.place,x.model].join(' ')).includes(query)).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')).map(({x,i,due})=>{
+     const host=$('assetList')
+     if(selected===null){
+      const query=moving?'':norm(search)
+      host.className='grid38'
+      host.innerHTML=order.map((i,pos)=>{
+       const x=value[i],due=nextDate(x),day=today()
+       if(!norm([x.name,x.place,x.model].join(' ')).includes(query))return ''
+       const status=due?(due<day?'기한 초과':due===day?'오늘 관리':'다음 관리'):'주기 미설정'
+       return `<button class="tile38" data-pos="${pos}" draggable="${moving}" ${moving?'aria-pressed="'+(pick===pos)+'"':''}>
+       <span class="tag38 ${due&&due<=day?'late38':!due?'none38':''}">${status}</span>
+       <strong>${esc(x.name)}</strong><span class=place38>${esc(x.place||x.model||'')}</span>
+       <span class=foot38>${moving?(pick===pos?'선택됨':'↔ 위치 변경'):due?esc(due):'관리 기록 '+(x.events?.length||0)+'건'}</span></button>`
+      }).join('')||'<p>표시할 장비가 없습니다.</p>'
+      let drag=null
+      host.querySelectorAll('[data-pos]').forEach(b=>{
+       const pos=+b.dataset.pos
+       b.onclick=()=>{
+        if(!moving){selected=order[pos];draw();d.scrollTop=0}
+        else if(pick===null){pick=pos;b.setAttribute('aria-pressed','true');b.querySelector('.foot38').textContent='선택됨'}
+        else swap(pick,pos)
+       }
+       if(!moving)return
+       b.ondragstart=e=>{drag=pos;e.dataTransfer.setData('text/plain',String(pos))}
+       b.ondragover=e=>{if(drag!==null){e.preventDefault();b.classList.add('over38')}}
+       b.ondragleave=()=>b.classList.remove('over38')
+       b.ondragend=()=>{drag=null;host.querySelectorAll('.over38').forEach(x=>x.classList.remove('over38'))}
+       b.ondrop=e=>{e.preventDefault();if(drag!==null)swap(drag,pos)}
+      })
+      return
+     }
+     host.className=''
+     host.innerHTML=[selected].map(i=>{
+      const x=value[i],due=nextDate(x)
       const events=x.events||[],cost=events.reduce((s,v)=>s+Number(v.cost||0),0)
-      return `<details><summary>${esc(x.name)}　${esc(x.place)} <b class="${due&&due<=today()?'due28':''}">${due?(due<today()?'기한 초과 ':due===today()?'오늘 관리 ':'다음 관리 ')+esc(due):'주기 미설정'}</b></summary>
+      return `<button class=mini id=back38>‹ 목록</button><h3>${esc(x.name)}　${esc(x.place)} <b class="${due&&due<=today()?'due28':''}">${due?(due<today()?'기한 초과 ':due===today()?'오늘 관리 ':'다음 관리 ')+esc(due):'주기 미설정'}</b></h3>
       <div class=bar28>${admin()?`<button data-edit="${i}">정보 수정</button><button data-log="${i}">＋ 관리 기록</button>`:''}
       ${/^https?:\/\//i.test(x.url)?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">매뉴얼 열기</a>':''}</div>
       ${report(['항목','등록 정보'],assetFields.filter(([k])=>k!=='url'&&x[k]).map(([k,l])=>[l,k==='price'?won(+x[k]):x[k]]))}
       <p>누적 관리비 ${won(cost)} · ${events.length}건</p>${events.map((v,j)=>({v,j})).sort((a,b)=>b.v.date.localeCompare(a.v.date)).map(({v,j})=>`<div class=note28><div class=spread><b>${esc(v.date)} · ${esc(v.kind)} · ${won(+v.cost)}</b>${admin()?`<button class=mini data-record="${j}" data-asset="${i}">수정</button>`:''}</div>
-      ${[['상세 비용',v.costDetail],['업체 / 담당자',v.technician],['고장 증상',v.problem],['조치 내용',v.action]].filter(([,text])=>text).map(([label,text])=>`<div style="white-space:pre-wrap;margin-top:5px"><b>${label}</b>　${esc(text)}</div>`).join('')}</div>`).join('')}</details>`
-     }).join('')||'<p>등록된 장비가 없습니다.</p>'
+      ${[['상세 비용',v.costDetail],['업체 / 담당자',v.technician],['고장 증상',v.problem],['조치 내용',v.action]].filter(([,text])=>text).map(([label,text])=>`<div style="white-space:pre-wrap;margin-top:5px"><b>${label}</b>　${esc(text)}</div>`).join('')}</div>`).join('')}`
+     }).join('')
+     $('back38').onclick=()=>{selected=null;draw()}
      if(!admin())return
      root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
       const i=+b.dataset.edit
@@ -5872,7 +5928,7 @@ const Ops28=(()=>{
      root.querySelectorAll('[data-log]').forEach(b=>b.onclick=()=>record(+b.dataset.log))
      root.querySelectorAll('[data-record]').forEach(b=>b.onclick=()=>record(+b.dataset.asset,+b.dataset.record))
     }
-    $('assetSearch').oninput=draw
+    if(!moving)$('assetSearch').oninput=e=>{search=e.target.value;selected=null;draw()}
     draw()
    }
    listAssets()
